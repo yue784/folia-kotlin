@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.folia.domain.model.FoliaTheme as DomainFoliaTheme
+import dev.folia.domain.model.LyricStyleSettings
+import dev.folia.domain.model.LyricVisualStyle
 import dev.folia.domain.model.MonetVisuals
 import dev.folia.player.ui.feature.playerpanel.PanelLyricsTab
 import dev.folia.player.ui.theme.FoliaColors
@@ -57,6 +59,8 @@ class PanelLyricsTabScreenshotTest {
                     ) {
                         PanelLyricsTab(
                             visuals = MonetVisuals.DEFAULT,
+                            style = LyricVisualStyle.CLASSIC,
+                            styleSettings = LyricStyleSettings.DEFAULT,
                             onSetting = { _, _ -> },
                             modifier = Modifier.verticalScroll(rememberScrollState(scroll)),
                         )

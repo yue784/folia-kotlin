@@ -21,8 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.folia.domain.model.LyricStyleKeys
+import dev.folia.domain.model.LyricStyleSettings
+import dev.folia.domain.model.LyricVisualStyle
 import dev.folia.domain.model.MonetBackgroundLayout
 import dev.folia.domain.model.MonetKeys
+import dev.folia.domain.model.TiltColorScheme
 import dev.folia.domain.model.MonetLyricFontStyle
 import dev.folia.domain.model.MonetVisuals
 import dev.folia.player.ui.kit.FoliaSegmented
@@ -42,11 +46,118 @@ import dev.folia.player.ui.theme.FoliaType
 @Composable
 fun PanelLyricsTab(
     visuals: MonetVisuals,
+    style: LyricVisualStyle,
+    styleSettings: LyricStyleSettings,
     onSetting: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = FoliaTheme.colors
     Column(modifier = modifier.fillMaxWidth()) {
+        // ---- 歌词样式 ----
+        PanelSectionLabel("歌词样式")
+        FoliaSegmented(
+            options = LyricVisualStyle.entries,
+            selected = style,
+            onSelect = { visual -> onSetting(LyricStyleKeys.STYLE, visual.key) },
+            label = { visual -> visual.label },
+        )
+        Text(
+            text = style.hint,
+            color = colors.textSecondary,
+            fontSize = FoliaType.tag,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+
+        when (style) {
+            LyricVisualStyle.CLASSIC -> {
+                Spacer(Modifier.height(FoliaSpacing.sm))
+                ToggleRow(
+                    label = "逐词旋转",
+                    checked = styleSettings.classicWordRotation,
+                    onCheckedChange = { onSetting(LyricStyleKeys.CLASSIC_WORD_ROTATION, it.toString()) },
+                )
+                SliderRow(
+                    label = "词间距",
+                    valueText = String.format("%.2f", styleSettings.classicWordSpacing),
+                    value = styleSettings.classicWordSpacing,
+                    range = 0f..2f,
+                    onCommit = { onSetting(LyricStyleKeys.CLASSIC_WORD_SPACING, it.toString()) },
+                )
+                SliderRow(
+                    label = "呼吸浮动",
+                    valueText = "${(styleSettings.classicBreathingFloat * 100).toInt()}%",
+                    value = styleSettings.classicBreathingFloat,
+                    range = 0f..2f,
+                    onCommit = { onSetting(LyricStyleKeys.CLASSIC_BREATHING_FLOAT, it.toString()) },
+                )
+                ToggleRow(
+                    label = "避免词重叠",
+                    checked = styleSettings.classicAvoidOverlap,
+                    onCheckedChange = { onSetting(LyricStyleKeys.CLASSIC_AVOID_OVERLAP, it.toString()) },
+                )
+            }
+
+            LyricVisualStyle.TILT -> {
+                Spacer(Modifier.height(FoliaSpacing.sm))
+                SliderRow(
+                    label = "断行概率",
+                    valueText = "${(styleSettings.tiltSplitProbability * 100).toInt()}%",
+                    value = styleSettings.tiltSplitProbability,
+                    range = 0f..1f,
+                    onCommit = { onSetting(LyricStyleKeys.TILT_SPLIT_PROBABILITY, it.toString()) },
+                )
+                SliderRow(
+                    label = "斜体行概率",
+                    valueText = "${(styleSettings.tiltStyleProbability * 100).toInt()}%",
+                    value = styleSettings.tiltStyleProbability,
+                    range = 0f..1f,
+                    onCommit = { onSetting(LyricStyleKeys.TILT_STYLE_PROBABILITY, it.toString()) },
+                )
+                Spacer(Modifier.height(FoliaSpacing.sm))
+                FoliaSegmented(
+                    options = TiltColorScheme.entries,
+                    selected = styleSettings.tiltColorScheme,
+                    onSelect = { scheme -> onSetting(LyricStyleKeys.TILT_COLOR_SCHEME, scheme.key) },
+                    label = { scheme -> scheme.label },
+                )
+            }
+
+            LyricVisualStyle.PARTITA -> {
+                Spacer(Modifier.height(FoliaSpacing.sm))
+                ToggleRow(
+                    label = "引导线",
+                    checked = styleSettings.partitaGuideLines,
+                    onCheckedChange = { onSetting(LyricStyleKeys.PARTITA_GUIDE_LINES, it.toString()) },
+                )
+                ToggleRow(
+                    label = "语义合词",
+                    checked = styleSettings.partitaSemanticLayout,
+                    onCheckedChange = { onSetting(LyricStyleKeys.PARTITA_SEMANTIC_LAYOUT, it.toString()) },
+                )
+                SliderRow(
+                    label = "交错幅度 · 下限",
+                    valueText = "${styleSettings.partitaStaggerMin.toInt()}",
+                    value = styleSettings.partitaStaggerMin,
+                    range = 0f..180f,
+                    onCommit = { onSetting(LyricStyleKeys.PARTITA_STAGGER_MIN, it.toString()) },
+                )
+                SliderRow(
+                    label = "交错幅度 · 上限",
+                    valueText = "${styleSettings.partitaStaggerMax.toInt()}",
+                    value = styleSettings.partitaStaggerMax,
+                    range = 0f..180f,
+                    onCommit = { onSetting(LyricStyleKeys.PARTITA_STAGGER_MAX, it.toString()) },
+                )
+                ToggleRow(
+                    label = "避免块重叠",
+                    checked = styleSettings.partitaAvoidOverlap,
+                    onCheckedChange = { onSetting(LyricStyleKeys.PARTITA_AVOID_OVERLAP, it.toString()) },
+                )
+            }
+
+            else -> Unit
+        }
+
         // ---- 歌词动效 ----
         PanelSectionLabel("歌词动效")
         ToggleRow(
@@ -218,6 +329,19 @@ fun PanelLyricsTab(
             FoliaTextButton(
                 text = "恢复默认",
                 onClick = {
+                    onSetting(LyricStyleKeys.STYLE, LyricVisualStyle.MONET.key)
+                    onSetting(LyricStyleKeys.CLASSIC_WORD_ROTATION, "true")
+                    onSetting(LyricStyleKeys.CLASSIC_WORD_SPACING, "0.7")
+                    onSetting(LyricStyleKeys.CLASSIC_BREATHING_FLOAT, "1")
+                    onSetting(LyricStyleKeys.CLASSIC_AVOID_OVERLAP, "false")
+                    onSetting(LyricStyleKeys.TILT_SPLIT_PROBABILITY, "0.75")
+                    onSetting(LyricStyleKeys.TILT_STYLE_PROBABILITY, "0.35")
+                    onSetting(LyricStyleKeys.TILT_COLOR_SCHEME, TiltColorScheme.DEFAULT.key)
+                    onSetting(LyricStyleKeys.PARTITA_GUIDE_LINES, "true")
+                    onSetting(LyricStyleKeys.PARTITA_SEMANTIC_LAYOUT, "true")
+                    onSetting(LyricStyleKeys.PARTITA_STAGGER_MIN, "20")
+                    onSetting(LyricStyleKeys.PARTITA_STAGGER_MAX, "100")
+                    onSetting(LyricStyleKeys.PARTITA_AVOID_OVERLAP, "false")
                     onSetting(MonetKeys.LYRIC_FONT_STYLE, MonetLyricFontStyle.SERIF.key)
                     onSetting(MonetKeys.LYRIC_FONT_SCALE, MonetVisuals.DEFAULT.fontScale.toString())
                     onSetting(MonetKeys.SHOW_ROMANIZATION, "true")

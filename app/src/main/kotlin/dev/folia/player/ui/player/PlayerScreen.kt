@@ -54,6 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.folia.domain.model.LyricStyleSettings
+import dev.folia.domain.model.LyricStyleKeys
+import dev.folia.domain.model.LyricVisualStyle
 import dev.folia.domain.model.MonetVisuals
 import dev.folia.domain.model.PlayerControlSlotAction
 import dev.folia.domain.model.RepeatMode
@@ -96,7 +99,7 @@ import dev.folia.player.ui.theme.FoliaTheme
 import dev.folia.player.ui.player.monet.MonetBackdrop
 import dev.folia.player.ui.player.monet.MonetCoverCard
 import dev.folia.player.ui.player.monet.rememberCustomBackground
-import dev.folia.player.ui.player.monet.MonetLyricsRail
+import dev.folia.player.ui.player.lyric.LyricStage
 import dev.folia.player.ui.player.monet.MonetLyricsViewModel
 import dev.folia.player.ui.player.monet.rememberMonetCover
 import dev.folia.domain.model.PlaybackStatus
@@ -338,6 +341,9 @@ fun PlayerScreen(
     val transparentBackground = settings["transparent_player_background"] == "true"
     // 莫奈视觉参数：歌词页签写、这里读，键与解析规则集中在 MonetVisuals.fromSettings。
     val monetVisuals = remember(settings) { MonetVisuals.fromSettings(settings) }
+    // 歌词样式：莫奈 / 流光 / 静止 / 倾诉。样式自己的调参在 LyricStyleSettings。
+    val lyricStyle = remember(settings) { LyricVisualStyle.fromKey(settings[LyricStyleKeys.STYLE]) }
+    val lyricStyleSettings = remember(settings) { LyricStyleSettings.fromSettings(settings) }
 
     // 控制页静音：静音前记住原音量，取消静音时还原（sonnet `toggleMute` 同语义）。
     var preMuteVolume by rememberSaveable { mutableStateOf(0.6f) }
@@ -381,7 +387,8 @@ fun PlayerScreen(
             // z-0 视觉层（契约 17 号 §0）：莫奈背景 + 律动条，都在 Chrome 与面板之下。
             Box(modifier = Modifier.fillMaxSize()) {
                 // 莫奈背景：透明背景开关打开时让开窗口，交给桌面壁纸。
-                if (!transparentBackground) {
+                // 「静止」样式在上游不挂背景渲染器（`background: false`），这里同样不画。
+                if (!transparentBackground && lyricStyle != LyricVisualStyle.STILL) {
                     val monetCover = rememberMonetCover(track, viewModel::loadCover)
                     // 自定义背景图（设置里挑的相册图）；未设置时为 null，回落到封面。
                     val customBackground = rememberCustomBackground(monetVisuals.customBackgroundUri)
@@ -392,8 +399,9 @@ fun PlayerScreen(
                         frames = realtimeFrames,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // 横屏是「左词右封」：右侧悬一张圆角封面卡，与整幅背景区分开。
-                    if (isLandscape) {
+                    // 横屏「左词右封」只是莫奈的版式：封面卡仅在莫奈时出现，
+                    // 流光 / 倾诉 / 云阶横屏占满整幅宽度，摆一张卡会直接压在歌词上。
+                    if (isLandscape && lyricStyle == LyricVisualStyle.MONET) {
                         val cardHeight = heightDp * 0.78f
                         MonetCoverCard(
                             cover = monetCover,
@@ -408,23 +416,31 @@ fun PlayerScreen(
                         )
                     }
                 }
-                // 莫奈歌词轨：叠加在背景之上、控件之下。
-                MonetLyricsRail(
+                // 歌词层：按设置分发到莫奈 / 流光 / 静止 / 倾诉，叠加在背景之上、控件之下。
+                LyricStage(
                     lyrics = (monetLyricsState as? MonetLyricsViewModel.State.Ready)?.lyrics,
                     positionMs = snapshot.positionMs,
                     playing = snapshot.status == PlaybackStatus.PLAYING,
+                    style = lyricStyle,
                     visuals = monetVisuals,
+                    styleSettings = lyricStyleSettings,
+                    intensity = activeTheme.animationIntensity,
                     title = track?.title.orEmpty(),
                     artist = track?.artist.orEmpty(),
+                    colors = FoliaTheme.colors,
+                    wordColors = activeTheme.wordColors,
                     onSeek = { viewModel.seekTo(it) },
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (beatVisualizerOn && monetVisuals.showAudioVisualization) {
+                // 频谱条是莫奈版式的一部分，其余样式不挂——它们要的是整幅画面。
+                if (beatVisualizerOn && monetVisuals.showAudioVisualization &&
+                    lyricStyle == LyricVisualStyle.MONET
+                ) {
                     LiveBeatVisualizer(
                         frames = viewModel.realtimeFrame,
                         color = FoliaTheme.colors.accent,
                         modifier = if (isLandscape) {
-                            // 横屏：贴左下，与歌词同一条视觉轴，宽度收到半屏。
+                            // 横屏：贴左下，与左侧歌词同一条视觉轴，宽度收到半屏。
                             Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(start = 28.dp, bottom = 96.dp)
@@ -589,6 +605,8 @@ fun PlayerScreen(
                         // 分支保留只是为了让 when 穷尽：真接上内容时不用再改结构。
                         PanelTab.ONLINE_LYRICS -> PanelLyricsTab(
                             visuals = monetVisuals,
+                            style = lyricStyle,
+                            styleSettings = lyricStyleSettings,
                             onSetting = { key, value -> settingsViewModel.set(key, value) },
                         )
 

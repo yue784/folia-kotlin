@@ -9,7 +9,7 @@ import java.util.Properties
  */
 val versionMajor = 0
 val versionMinor = 1
-val versionPatch = 1
+val versionPatch = 2
 val appVersionName = "$versionMajor.$versionMinor.$versionPatch"
 val appVersionCode = versionMajor * 10000 + versionMinor * 100 + versionPatch
 
